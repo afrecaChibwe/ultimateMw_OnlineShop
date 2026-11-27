@@ -1,29 +1,41 @@
 import prisma from "@/lib/prisma"
 import { NextResponse } from "next/server"
 
-export async function GET(request) {
-        try {
-                let products = await prisma.product.findMany({
-                        where: {inStock : true},
-                        include: {
-                                rating: {
-                                        select: {
-                                                createdAt: true,
-                                                rating: true, 
-                                                review: true, 
-                                                user: {select: {name: true, image: true}}
-                                        }
-                                },
-                                store: true,
-                        },
-                        orderBy: {createdAt: 'desc'}
-                })
+// Get products from active stores
+export async function GET() {
+    try {
+        const products = await prisma.product.findMany({
+            where: {
+                inStock: true,
+                store: {
+                    is: { isActive: true }
+                }
+            },
+            include: {
+                rating: {
+                    select: {
+                        createdAt: true,
+                        rating: true,
+                        review: true,
+                        user: {
+                            select: {
+                                name: true,
+                                image: true
+                            }
+                        }
+                    }
+                },
+                store: true
+            },
+            orderBy: { createdAt: "desc" }
+        })
 
-                // remove products with store isActive false
-                products = products.filter(product => product.store.isActive)
-                return NextResponse.json({products})
-        } catch (error) {
-                console.error(error);
-                return NextResponse.json({error : "An internal server error occupied"}, {status : 500});
-        }
+        return NextResponse.json({ products })
+    } catch (error) {
+        console.error("Products error:", error)
+        return NextResponse.json(
+            { error: "Unable to fetch products" },
+            { status: 500 }
+        )
+    }
 }

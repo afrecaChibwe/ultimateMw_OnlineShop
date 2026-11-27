@@ -3,10 +3,10 @@ import PageTitle from "@/components/PageTitle"
 import { useEffect, useState } from "react";
 import OrderItem from "@/components/OrderItem";
 import { useAuth, useUser } from "@clerk/nextjs";
-import { axios } from "axios";
+import axios from "axios";
 import { toast } from "react-hot-toast";
 import { useRouter } from "next/navigation";
-import { Loading } from "@/components/Loading";
+import Loading from "@/components/Loading";
 
 export default function Orders() {
 
@@ -24,7 +24,7 @@ export default function Orders() {
                 const { data } = await axios.get('/api/orders', {headers: {Authorization: `Bearer ${token}`}})
                 setOrders(data.orders)
                 setLoading(false)
-            } catch (error) {
+            } catch (error) { setLoading(false)
                 toast.error(error?.response?.data?.error || error.message)
             }
         }

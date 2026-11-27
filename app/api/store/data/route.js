@@ -1,31 +1,44 @@
 import prisma from "@/lib/prisma"
-import { NextResponse } from "next/server";
+import { NextResponse } from "next/server"
 
-// Get store info & store products
-
+// Get active store information and its products
 export async function GET(request) {
     try {
-        //Get store username from query params
-        const {searchParams } = new URL(request.url)
-        const username = searchParams.get('username').toLowerCase();
+        const { searchParams } = new URL(request.url)
+        const username = searchParams.get("username")?.trim().toLowerCase()
 
-        if(!username){
-            return NextResponse.json({error: "missing username"}, {status: 400})
+        if (!username) {
+            return NextResponse.json(
+                { error: "Missing username" },
+                { status: 400 }
+            )
         }
 
-        //Get store info and inStock products with ratings
-        const store = await prisma.store.findUnique({
-            where: {username, isActive:true},
-            include : {Product: {include: {rating: true}}}
+        const store = await prisma.store.findFirst({
+            where: {
+                username,
+                isActive: true
+            },
+            include: {
+                Product: {
+                    include: { rating: true }
+                }
+            }
         })
 
-        if(!store){
-            return NextResponse.json({error: "store not found"}, {status: 400})
+        if (!store) {
+            return NextResponse.json(
+                { error: "Store not found" },
+                { status: 404 }
+            )
         }
 
-        return NextResponse.json({store})
+        return NextResponse.json({ store })
     } catch (error) {
-        console.error(error)
-        return NextResponse.json({error: error.code || error.message}, {status: 400})
+        console.error("Store data error:", error)
+        return NextResponse.json(
+            { error: "Unable to fetch store data" },
+            { status: 500 }
+        )
     }
 }

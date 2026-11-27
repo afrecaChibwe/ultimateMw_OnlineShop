@@ -1,50 +1,52 @@
 import prisma from "@/lib/prisma"
-import authAdmin from "@/middlewares/authAdmin";
-import { getAuth } from "@clerk/nextjs/server";
-import { NextResponse } from "next/server";
+import authAdmin from "@/middlewares/authAdmin"
+import { getAuth } from "@clerk/nextjs/server"
+import { NextResponse } from "next/server"
 
-// Get dashboard Data for Admin (total orders, total stores, total products, total revenue)
+// Get dashboard data for the administrator
 export async function GET(request) {
     try {
-        const {userId} = getAuth(request)
-        const isAdmin = await authAdmin(userId)
+        const { userId } = getAuth(request)
 
-        if(!isAdmin){
-            return NextResponse.json({error : 'not authorized'}, {status: 401})
+        if (!userId || !(await authAdmin(userId))) {
+            return NextResponse.json(
+                { error: "Not authorized" },
+                { status: 401 }
+            )
         }
 
-        // Get total orders
-        const orders = await prisma.order.count()
-        // Get total stores on app
-        const stores = await prisma.store.count()
-        // Get all orders include only createdAt and total 7 calculate total revenue
-        const allOrders = await prisma.order.findMany({
-            select : {
-                createdAt : true,
-                total: true,
-            }
-        })
-       
-        let totalRevenue = 0
-        allOrders.forEach(order =>{
-            totalRevenue += order.total
-        })
+        const [orders, stores, products, allOrders] = await Promise.all([
+            prisma.order.count(),
+            prisma.store.count(),
+            prisma.product.count(),
+            prisma.order.findMany({
+                select: {
+                    createdAt: true,
+                    total: true
+                },
+                orderBy: { createdAt: "desc" }
+            })
+        ])
 
-        const revenue = totalRevenue.toFixed(2)
-        // Total products on app
-        const products = await prisma.product.count()
+        const totalRevenue = allOrders.reduce(
+            (total, order) => total + Number(order.total || 0),
+            0
+        )
+
         const dashboardData = {
             orders,
             stores,
             products,
-            revenue,
+            revenue: totalRevenue.toFixed(2),
             allOrders
         }
 
-        return NextResponse.json({dashboardData});
-        
+        return NextResponse.json({ dashboardData })
     } catch (error) {
-        console.error(error);
-         return NextResponse.json({error :error.code || error.message}, {status: 400})
+        console.error("Admin dashboard error:", error)
+        return NextResponse.json(
+            { error: "Unable to fetch dashboard data" },
+            { status: 500 }
+        )
     }
 }

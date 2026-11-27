@@ -4,9 +4,9 @@ import { Star } from 'lucide-react';
 import React, { useState } from 'react'
 import { XIcon } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { useAuth } from "clerk/nextjs";
+import { useAuth } from "@clerk/nextjs";
 import { useDispatch } from "react-redux";
-import { axios } from "axios";
+import axios from "axios";
 import { addRating } from "@/lib/features/rating/ratingSlice";
 
 const RatingModal = ({ ratingModal, setRatingModal }) => {
@@ -19,7 +19,7 @@ const RatingModal = ({ ratingModal, setRatingModal }) => {
 
     const handleSubmit = async () => {
         
-        if (rating < 0 || rating > 5) {
+        if (rating < 1 || rating > 5) {
             return toast('Please select a rating');
         }
         if (review.length < 5) {
@@ -61,7 +61,7 @@ const RatingModal = ({ ratingModal, setRatingModal }) => {
                     value={review}
                     onChange={(e) => setReview(e.target.value)}
                 ></textarea>
-                <button onClick={e => toast.promise(handleSubmit(), { loading: 'Submitting...' })} className='w-full bg-green-500 text-white py-2 rounded-md hover:bg-green-600 transition'>
+                <button onClick={handleSubmit} className='w-full bg-green-500 text-white py-2 rounded-md hover:bg-green-600 transition'>
                     Submit Rating
                 </button>
             </div>

@@ -1,23 +1,46 @@
-import authSeller from "@/middlewares/authSeller";
-import prisma from "@/lib/prisma";
-import { getAuth } from "@clerk/nextjs/server";
-import { NextResponse } from "next/server";
+import authSeller from "@/middlewares/authSeller"
+import prisma from "@/lib/prisma"
+import { getAuth } from "@clerk/nextjs/server"
+import { NextResponse } from "next/server"
 
-// Auth Seller
+// Check seller access and return store information
 export async function GET(request) {
     try {
-        const {userId} = getAuth(request)
-        const isSeller = await authSeller(userId)
+        const { userId } = getAuth(request)
 
-        if(!isSeller){
-            return NextResponse.json({error : "not authorized"}, {status : 401});
+        if (!userId) {
+            return NextResponse.json(
+                { error: "Not authorized" },
+                { status: 401 }
+            )
         }
 
-        const storeInfo = await prisma.store.findUnique({where: {userId}})
+        const isSeller = await authSeller(userId)
 
-        return NextResponse.json({isSeller, storeInfo});
+        if (!isSeller) {
+            return NextResponse.json(
+                { error: "Not authorized" },
+                { status: 401 }
+            )
+        }
+
+        const storeInfo = await prisma.store.findUnique({
+            where: { userId }
+        })
+
+        if (!storeInfo) {
+            return NextResponse.json(
+                { error: "Store not found" },
+                { status: 404 }
+            )
+        }
+
+        return NextResponse.json({ isSeller, storeInfo })
     } catch (error) {
-        console.error(error);
-        return NextResponse.json({error : error.code || error.message}, {status : 400});
+        console.error("Seller check error:", error)
+        return NextResponse.json(
+            { error: "Unable to verify seller access" },
+            { status: 500 }
+        )
     }
 }
