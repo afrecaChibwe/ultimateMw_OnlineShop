@@ -3,67 +3,83 @@ import prisma from "@/lib/prisma"
 import { getAuth } from "@clerk/nextjs/server"
 import { NextResponse } from "next/server"
 
-//Create the store
-export async function POST(request){
+// Create a seller store application
+export async function POST(request) {
     try {
-        const {userId} = getAuth(request)
-        //Get the data from the form
+        const { userId } = getAuth(request)
+
+        if (!userId) {
+            return NextResponse.json(
+                { error: "Please sign in first" },
+                { status: 401 }
+            )
+        }
+
         const formData = await request.formData()
 
-        const name = formData.get("name")
-        const username = formData.get("username")
-        const description = formData.get("description")
-        const email = formData.get("email")
-        const contact = formData.get("contact")
-        const address = formData.get("address")
+        const name = formData.get("name")?.toString().trim()
+        const username = formData.get("username")?.toString().trim().toLowerCase()
+        const description = formData.get("description")?.toString().trim()
+        const email = formData.get("email")?.toString().trim()
+        const contact = formData.get("contact")?.toString().trim()
+        const address = formData.get("address")?.toString().trim()
         const image = formData.get("image")
-        
-        if(!name || !username || !description || !email || !contact || !address || !image){
-            return NextResponse.json({error: "missing store info"}, {status : 400})
+
+        if (
+            !name || !username || !description ||
+            !email || !contact || !address ||
+            !image || typeof image.arrayBuffer !== "function"
+        ) {
+            return NextResponse.json(
+                { error: "Missing or invalid store information" },
+                { status: 400 }
+            )
         }
 
-        //Check is user have already registered a store
-        const store = await prisma.store.findFirst({
-            where : {userId : userId}
+        const existingStore = await prisma.store.findFirst({
+            where: { userId }
         })
 
-        //if store is already registered then send status of store
-        if(store){
-            return NextResponse.json({ status : store.status})
+        if (existingStore) {
+            return NextResponse.json({
+                status: existingStore.status
+            })
         }
 
-        // check if the username is already taken
-        const isUsernameTaken = await prisma.store.findFirst({
-            where : {username : username.toLowerCase()}
+        const usernameTaken = await prisma.store.findUnique({
+            where: { username }
         })
 
-        if(isUsernameTaken){
-            return NextResponse.json({error: "username already taken"}, {status:400})
+        if (usernameTaken) {
+            return NextResponse.json(
+                { error: "Username already taken" },
+                { status: 409 }
+            )
         }
 
-        //image upload to imagekit
-        const buffer = Buffer.from(await image.arrayBuffer());
+        const buffer = Buffer.from(await image.arrayBuffer())
+
         const response = await imagekit.upload({
             file: buffer,
-            fileName: image.name,
+            fileName: image.name || "store-logo",
             folder: "logos"
         })
 
         const optimizedImage = imagekit.url({
-            path : response.filePath,
-            transformation : [
-                {quality : 'auto'},
-                {format : 'webp'},
-                {width : '512'}
+            path: response.filePath,
+            transformation: [
+                { quality: "auto" },
+                { format: "webp" },
+                { width: "512" }
             ]
         })
 
-        const newStore = await prisma.store.create({
+        await prisma.store.create({
             data: {
                 userId,
                 name,
                 description,
-                username : username.toLowerCase(),
+                username,
                 email,
                 contact,
                 address,
@@ -71,39 +87,43 @@ export async function POST(request){
             }
         })
 
-        //Link store to user
-        await prisma.user.update({
-            where : {id: userId},
-            data : {store: {connect : {id: newstore.id}}}
+        return NextResponse.json({
+            message: "Application submitted. Waiting for approval."
         })
-
-        return NextResponse.json({message : "applied, waiting for approval"})
-
     } catch (error) {
-        console.error(error);
-        return NextResponse.json({error : error.code || error.message}, {status : 400})
+        console.error("Create store error:", error)
+        return NextResponse.json(
+            { error: "Unable to create store application" },
+            { status: 500 }
+        )
     }
 }
 
-// check is user have alredy registered a store if yes then send status of store
-
+// Check current seller application status
 export async function GET(request) {
     try {
-        const {userId} = getAuth(request)
+        const { userId } = getAuth(request)
 
-         //Check is user have already registered a store
-        const store = await prisma.store.findFirst({
-            where : {userId : userId}
-        })
-
-        //if store is already registered then send status of store
-        if(store){
-            return NextResponse.json({ status : store.status})
+        if (!userId) {
+            return NextResponse.json(
+                { error: "Please sign in first" },
+                { status: 401 }
+            )
         }
 
-        return NextResponse.json({ status : "not registered"})
+        const store = await prisma.store.findFirst({
+            where: { userId },
+            select: { status: true }
+        })
+
+        return NextResponse.json({
+            status: store?.status || "not registered"
+        })
     } catch (error) {
-        console.error(error);
-        return NextResponse.jsom({error: error.code || error.message}, {status : 400})
+        console.error("Get store status error:", error)
+        return NextResponse.json(
+            { error: "Unable to check store status" },
+            { status: 500 }
+        )
     }
 }

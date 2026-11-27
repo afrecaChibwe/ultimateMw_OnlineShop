@@ -2,7 +2,6 @@ import { getAuth } from "@clerk/nextjs/server";
 import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
 
-// Update user cart
 export async function POST(request) {
     try {
         const { userId } = getAuth(request);
@@ -16,7 +15,11 @@ export async function POST(request) {
 
         const { cart } = await request.json();
 
-        if (!cart || typeof cart !== "object" || Array.isArray(cart)) {
+        if (
+            !cart ||
+            typeof cart !== "object" ||
+            Array.isArray(cart)
+        ) {
             return NextResponse.json(
                 { error: "Invalid cart data" },
                 { status: 400 }
@@ -24,7 +27,8 @@ export async function POST(request) {
         }
 
         const user = await prisma.user.findUnique({
-            where: { id: userId }
+            where: { id: userId },
+            select: { id: true },
         });
 
         if (!user) {
@@ -36,22 +40,22 @@ export async function POST(request) {
 
         await prisma.user.update({
             where: { id: userId },
-            data: { cart }
+            data: { cart },
         });
 
         return NextResponse.json({
-            message: "Cart updated successfully"
+            message: "Cart updated successfully",
         });
     } catch (error) {
         console.error("Cart update error:", error);
+
         return NextResponse.json(
-            { error: error.message },
+            { error: "Unable to update cart" },
             { status: 500 }
         );
     }
 }
 
-// Get user cart
 export async function GET(request) {
     try {
         const { userId } = getAuth(request);
@@ -64,7 +68,8 @@ export async function GET(request) {
         }
 
         const user = await prisma.user.findUnique({
-            where: { id: userId }
+            where: { id: userId },
+            select: { cart: true },
         });
 
         if (!user) {
@@ -75,12 +80,13 @@ export async function GET(request) {
         }
 
         return NextResponse.json({
-            cart: user.cart
+            cart: user.cart,
         });
     } catch (error) {
         console.error("Cart fetch error:", error);
+
         return NextResponse.json(
-            { error: error.message },
+            { error: "Unable to fetch cart" },
             { status: 500 }
         );
     }

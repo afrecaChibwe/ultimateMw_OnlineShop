@@ -1,76 +1,74 @@
-import { prisma } from "@/lib/prisma";
-import { NextResponse } from "next/server";
-import { Stripe } from "stripe";
+import prisma from "@/lib/prisma"
+import Stripe from "stripe"
+import { NextResponse } from "next/server"
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY)
-
+// Stripe webhook
 export async function POST(request) {
-        try {
-                const body = await request.text()
-                const sig = request.headers.get('stripe-signature')
-
-                const event = stripe.webhooks.consructEvent(body, sig, process.env.STRIPE_WEBHOOK_SECRET)
-
-                const handlePaymentIntent = async (paymentIntentId, isPaid) => {
-                        const session = await stripe.checkout.sessions.list({
-                                payment_intent: paymentIntentId
-                        })
-
-                        const { orderIds, userId, appId } = session.data[0].metadata
-
-                        if(appId !== 'ultimatemw'){
-                        return NextResponse.json({received: true, message: 'Invalid app id'})
-                        }
-
-                        const orderIdsArray = orderIds.split(',')
- 
-                        if (isPaid) {
-                                // Mark Order as Paid
-                                await Promise.all(orderIdsArray.map(async (orderId) => {
-                                        await prisma.order.update({
-                                                where: {id: orderId},
-                                                data: {isPaid: true}
-                                        })
-                                }))
-
-                                // Delete Cart from User
-                                await prisma.user.update({
-                                        where: {id: userId},
-                                        data: {cart: {}}
-                                })
-                        }else{
-                                // Delete Order from DB
-                                await Promise.all(orderIdsArray.map(async (orderId) => {
-                                        await prisma.order.delete({
-                                                where: {id: orderId}
-                                        })
-                                }))
-                        }
-                }
-
-                switch (event.type) {
-                        case 'payment_intent.succeeded': {
-                                await handlePaymentIntent(event.data.object.id, true)
-                                break;
-                        }
-
-                        case 'payment_intent.canceled': {
-                                await handlePaymentIntent(event.data.object.id, false)
-                                break;
-                        }
-                        
-                        default:
-                                console.log('Unhandled event type:', event.type)
-                                break;
-                }
-
-                return NextResponse.json({received: true})
-        } catch (error) {
-                console.error(error)
-                return NextResponse.json({error: error.message}, {status: 400})
+    try {
+        if (
+            !process.env.STRIPE_SECRET_KEY ||
+            !process.env.STRIPE_WEBHOOK_SECRET
+        ) {
+            return NextResponse.json(
+                { error: "Stripe webhook is not configured" },
+                { status: 500 }
+            )
         }
-}
 
-export const config = {
-        api: {bodyparser: false}
+        const stripe = new Stripe(process.env.STRIPE_SECRET_KEY)
+        const body = await request.text()
+        const signature = request.headers.get("stripe-signature")
+
+        if (!signature) {
+            return NextResponse.json(
+                { error: "Missing Stripe signature" },
+                { status: 400 }
+            )
+        }
+
+        const event = stripe.webhooks.constructEvent(
+            body,
+            signature,
+            process.env.STRIPE_WEBHOOK_SECRET
+        )
+
+        if (event.type === "checkout.session.completed") {
+            const session = event.data.object
+            const { orderIds, userId, appId } = session.metadata || {}
+
+            if (appId !== "ultimatemw" || !orderIds || !userId) {
+                return NextResponse.json(
+                    { error: "Invalid checkout metadata" },
+                    { status: 400 }
+                )
+            }
+
+            if (session.payment_status === "paid") {
+                const ids = orderIds.split(",").filter(Boolean)
+
+                await prisma.$transaction([
+                    prisma.order.updateMany({
+                        where: {
+                            id: { in: ids },
+                            userId,
+                            paymentMethod: "STRIPE"
+                        },
+                        data: { isPaid: true }
+                    }),
+                    prisma.user.update({
+                        where: { id: userId },
+                        data: { cart: {} }
+                    })
+                ])
+            }
+        }
+
+        return NextResponse.json({ received: true })
+    } catch (error) {
+        console.error("Stripe webhook error:", error)
+        return NextResponse.json(
+            { error: "Webhook verification or processing failed" },
+            { status: 400 }
+        )
+    }
 }

@@ -3,34 +3,70 @@ import prisma from "@/lib/prisma"
 import { getAuth } from "@clerk/nextjs/server"
 import { NextResponse } from "next/server"
 
-
-// Get Dashboard Data for seller (total orders, total earnings, total products)
+// Get dashboard data for the authenticated seller
 export async function GET(request) {
     try {
-        const {userId} = getAuth(request)
+        const { userId } = getAuth(request)
+
+        if (!userId) {
+            return NextResponse.json(
+                { error: "Not authorized" },
+                { status: 401 }
+            )
+        }
+
         const storeId = await authSeller(userId)
 
-        //Get all orders for seller
-        const orders = await prisma.order.findMany({where : {storeId}})
+        if (!storeId) {
+            return NextResponse.json(
+                { error: "Not authorized" },
+                { status: 401 }
+            )
+        }
 
-        //Get all products with ratings for seller
-        const products = await prisma.product.findMany({where : {storeId}})
+        const [orders, products] = await Promise.all([
+            prisma.order.findMany({
+                where: { storeId }
+            }),
+            prisma.product.findMany({
+                where: { storeId },
+                select: { id: true }
+            })
+        ])
 
-        const ratings = await prisma.rating.findMany({
-            where : {productId: {in: products.map(product => product.id)}},
-            include: {user: true, product: true}
-        })
+        const ratings = products.length
+            ? await prisma.rating.findMany({
+                where: {
+                    productId: {
+                        in: products.map(product => product.id)
+                    }
+                },
+                include: {
+                    user: true,
+                    product: true
+                },
+                orderBy: { createdAt: "desc" }
+            })
+            : []
 
         const dashboardData = {
             ratings,
             totalOrders: orders.length,
-            totalEarnings: Math.round(orders.reduce((acc, order)=> acc + order.total, 0)),
+            totalEarnings: Math.round(
+                orders.reduce(
+                    (total, order) => total + Number(order.total || 0),
+                    0
+                )
+            ),
             totalProducts: products.length
         }
 
-        return NextResponse.json({dashboardData});
+        return NextResponse.json({ dashboardData })
     } catch (error) {
-      console.error(error)
-             return NextResponse.json({error: error.code || error.message}, {status: 400})   
+        console.error("Seller dashboard error:", error)
+        return NextResponse.json(
+            { error: "Unable to fetch seller dashboard" },
+            { status: 500 }
+        )
     }
 }

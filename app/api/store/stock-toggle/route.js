@@ -1,40 +1,66 @@
 import authSeller from "@/middlewares/authSeller";
-import prisma from "@/lib/prisma"
+import prisma from "@/lib/prisma";
 import { getAuth } from "@clerk/nextjs/server";
-import {  NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 
-
-// Toggle stock of a product
 export async function POST(request) {
     try {
-        const {userId} = getAuth(request)
-        const {productId} = await request.json()
+        const { userId } = getAuth(request);
 
-        if(!productId){
-            return NextResponse.json({error: "missing details: productId"}, {status: 400});
+        if (!userId) {
+            return NextResponse.json(
+                { error: "Unauthorized" },
+                { status: 401 }
+            );
         }
 
-        const storeId = await authSeller(userId)
+        const storeId = await authSeller(userId);
 
-        if(!storeId){
-            return NextResponse.json({error: "not authorized"}, {status: 401})
+        if (!storeId) {
+            return NextResponse.json(
+                { error: "Not authorized" },
+                { status: 403 }
+            );
         }
 
-        // check if product exists
+        const { productId } = await request.json();
+
+        if (!productId || typeof productId !== "string") {
+            return NextResponse.json(
+                { error: "A valid productId is required" },
+                { status: 400 }
+            );
+        }
+
         const product = await prisma.product.findFirst({
-            where : {id: productId, storeId}
-        })
+            where: {
+                id: productId,
+                storeId,
+            },
+        });
 
-        if(!product){
-            return NextResponse.json({error: "no product found"}, {status : 404})
+        if (!product) {
+            return NextResponse.json(
+                { error: "Product not found" },
+                { status: 404 }
+            );
         }
 
         await prisma.product.update({
-            where : {id: productId},
-            data : {inStock: !product.inStock}
-        })
-         return NextResponse.json({message: "Product stock updated successfullyt"})
+            where: { id: productId },
+            data: { inStock: !product.inStock },
+        });
+
+        return NextResponse.json({
+            message: "Product stock updated successfully",
+            inStock: !product.inStock,
+        });
     } catch (error) {
-         return NextResponse.json({error: error.code || error.message}, {status: 400})
+        console.error("Stock toggle error:", error);
+
+        return NextResponse.json(
+            { error: "Unable to update product stock" },
+            { status: 500 }
+        );
     }
 }

@@ -2,7 +2,6 @@ import { getAuth } from "@clerk/nextjs/server";
 import prisma from "@/lib/prisma";
 import { NextResponse } from "next/server";
 
-// Add a new address
 export async function POST(request) {
     try {
         const { userId } = getAuth(request);
@@ -14,7 +13,7 @@ export async function POST(request) {
             );
         }
 
-        const { address } = await request.json();
+        const address = await request.json();
 
         if (!address || typeof address !== "object" || Array.isArray(address)) {
             return NextResponse.json(
@@ -23,27 +22,57 @@ export async function POST(request) {
             );
         }
 
+        const fields = [
+            "name",
+            "email",
+            "street",
+            "city",
+            "state",
+            "zip",
+            "country",
+            "phone",
+        ];
+
+        for (const field of fields) {
+            if (
+                typeof address[field] !== "string" ||
+                !address[field].trim()
+            ) {
+                return NextResponse.json(
+                    { error: `A valid ${field} is required` },
+                    { status: 400 }
+                );
+            }
+        }
+
         const newAddress = await prisma.address.create({
             data: {
-                ...address,
-                userId
-            }
+                name: address.name.trim(),
+                email: address.email.trim(),
+                street: address.street.trim(),
+                city: address.city.trim(),
+                state: address.state.trim(),
+                zip: address.zip.trim(),
+                country: address.country.trim(),
+                phone: address.phone.trim(),
+                userId,
+            },
         });
 
         return NextResponse.json({
             message: "Address added successfully",
-            newAddress
+            newAddress,
         });
     } catch (error) {
-        console.error(error);
+        console.error("Address creation error:", error);
+
         return NextResponse.json(
-            { error: error.code || error.message },
-            { status: 400 }
+            { error: "Unable to save address" },
+            { status: 500 }
         );
     }
 }
 
-// Get all addresses for a user
 export async function GET(request) {
     try {
         const { userId } = getAuth(request);
@@ -56,15 +85,17 @@ export async function GET(request) {
         }
 
         const addresses = await prisma.address.findMany({
-            where: { userId }
+            where: { userId },
+            orderBy: { createdAt: "desc" },
         });
 
         return NextResponse.json({ addresses });
     } catch (error) {
-        console.error(error);
+        console.error("Address fetch error:", error);
+
         return NextResponse.json(
-            { error: error.code || error.message },
-            { status: 400 }
+            { error: "Unable to fetch addresses" },
+            { status: 500 }
         );
     }
 }
