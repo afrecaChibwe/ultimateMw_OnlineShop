@@ -1,17 +1,33 @@
-import { clerkClient } from "@clerk/nextjs/server"
+import { clerkClient } from "@clerk/nextjs/server";
 
 const authAdmin = async (userId) => {
     try {
-        if(!userId) return false
+        if (!userId) return false;
 
-        const client = await clerkClient()
-        const user = await client.users.getUser(userId)
+        const adminEmails = (process.env.ADMIN_EMAIL || "")
+            .split(",")
+            .map(email => email.trim().toLowerCase())
+            .filter(Boolean);
 
-        return process.env.ADMIN_EMAIL.split(',').includes(user.emailAddresses[0].emailAddress)
+        if (adminEmails.length === 0) {
+            console.error("Admin authentication: ADMIN_EMAIL is not configured.");
+            return false;
+        }
+
+        const client = await clerkClient();
+        const user = await client.users.getUser(userId);
+
+        const primaryEmail = user.primaryEmailAddress?.emailAddress
+            ?.trim()
+            .toLowerCase();
+
+        if (!primaryEmail) return false;
+
+        return adminEmails.includes(primaryEmail);
     } catch (error) {
-        console.error(error)
-        return false
+        console.error("Admin authentication error:", error);
+        return false;
     }
-}
+};
 
 export default authAdmin;
