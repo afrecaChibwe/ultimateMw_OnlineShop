@@ -48,6 +48,8 @@ enum OrderStatus {
 
 enum PaymentMethod {
   COD
+  PAYCHANGU
+  BANK_TRANSFER
   STRIPE
 }
 
@@ -60,6 +62,8 @@ model Order {
   addressId      String
   isPaid         Boolean       @default(false)
   paymentMethod  PaymentMethod
+  paymentReference String?
+  paymentStatus   String        @default("PENDING")
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
   isCouponUsed   Boolean       @default(false)

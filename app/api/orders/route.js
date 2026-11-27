@@ -2,6 +2,8 @@ import prisma from "@/lib/prisma"
 import { getAuth } from "@clerk/nextjs/server"
 import Stripe from "stripe"
 import { NextResponse } from "next/server"
+import { randomUUID } from "crypto"
+import { createPayChanguCheckout } from "@/lib/payments/paychangu"
 
 export async function POST(request) {
     try {
@@ -25,7 +27,7 @@ export async function POST(request) {
             !addressId ||
             !Array.isArray(items) ||
             items.length === 0 ||
-            !["COD", "STRIPE"].includes(paymentMethod)
+            !["COD", "STRIPE", "PAYCHANGU", "BANK_TRANSFER"].includes(paymentMethod)
         ) {
             return NextResponse.json(
                 { error: "Invalid order details" },
@@ -176,7 +178,7 @@ export async function POST(request) {
                 shippingFeeAdded = true
             }
 
-            total = Number(total.toFixed(2))
+            total = Math.round(total)
             fullAmount += total
 
             const order = await prisma.order.create({
@@ -199,6 +201,80 @@ export async function POST(request) {
             })
 
             orderIds.push(order.id)
+        }
+
+        if (paymentMethod === "PAYCHANGU") {
+            try {
+                const amount = Math.round(fullAmount);
+
+                if (!Number.isSafeInteger(amount) || amount < 1 || amount > 2147483647) {
+                    throw new Error("Invalid MWK payment amount");
+                }
+
+                const origin =
+                    process.env.NEXT_PUBLIC_BASE_URL ||
+                    request.headers.get("origin");
+
+                if (!origin || !address.email) {
+                    throw new Error("Website URL or customer email is missing");
+                }
+
+                const txRef = randomUUID();
+                const customerNames = String(address.name || "Customer").trim().split(/\\s+/);
+                const firstName = customerNames.shift() || "Customer";
+                const lastName = customerNames.join(" ") || "Customer";
+
+                const payment = await createPayChanguCheckout({
+                    amount,
+                    txRef,
+                    email: address.email,
+                    firstName,
+                    lastName,
+                    callbackUrl: `${origin}/api/paychangu/callback`,
+                    returnUrl: `${origin}/orders?payment=cancelled`,
+                    meta: { orderIds, userId, appId: "ultimatemw" }
+                });
+
+                await prisma.order.updateMany({
+                    where: { id: { in: orderIds }, userId },
+                    data: {
+                        paymentReference: txRef,
+                        paymentStatus: "PENDING"
+                    }
+                });
+
+                return NextResponse.json({
+                    checkoutUrl: payment.checkoutUrl
+                });
+            } catch (paymentError) {
+                await prisma.order.deleteMany({
+                    where: { id: { in: orderIds }, userId, isPaid: false }
+                });
+                throw paymentError;
+            }
+        }
+
+        if (paymentMethod === "BANK_TRANSFER") {
+            const paymentReference = randomUUID();
+
+            await prisma.order.updateMany({
+                where: { id: { in: orderIds }, userId },
+                data: {
+                    paymentReference,
+                    paymentStatus: "PENDING"
+                }
+            });
+
+            await prisma.user.update({
+                where: { id: userId },
+                data: { cart: {} }
+            });
+
+            return NextResponse.json({
+                message: "Order placed. Bank transfer reference: " + paymentReference,
+                paymentReference,
+                marker: "BANK_TRANSFER_REFERENCE_CREATED"
+            });
         }
 
         if (paymentMethod === "STRIPE") {
@@ -274,6 +350,7 @@ export async function GET(request) {
                 userId,
                 OR: [
                     { paymentMethod: "COD" },
+                    { paymentMethod: "BANK_TRANSFER" },
                     {
                         paymentMethod: "STRIPE",
                         isPaid: true

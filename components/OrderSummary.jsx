@@ -129,12 +129,12 @@ const OrderSummary = ({ totalPrice = 0, items = [] }) => {
                 }
             )
 
-            if (paymentMethod === 'STRIPE') {
-                if (!data.session?.url) {
-                    throw new Error('Payment session URL was not returned')
+            if (paymentMethod === 'PAYCHANGU') {
+                if (!data.checkoutUrl) {
+                    throw new Error('PayChangu checkout URL was not returned')
                 }
 
-                window.location.href = data.session.url
+                window.location.href = data.checkoutUrl
                 return
             }
 
@@ -179,17 +179,46 @@ const OrderSummary = ({ totalPrice = 0, items = [] }) => {
             <div className="flex gap-2 items-center mt-2">
                 <input
                     type="radio"
-                    id="STRIPE"
+                    id="PAYCHANGU"
                     name="payment"
-                    value="STRIPE"
-                    onChange={() => setPaymentMethod('STRIPE')}
-                    checked={paymentMethod === 'STRIPE'}
+                    value="PAYCHANGU"
+                    onChange={() => setPaymentMethod('PAYCHANGU')}
+                    checked={paymentMethod === 'PAYCHANGU'}
                     className="accent-gray-500"
                 />
-                <label htmlFor="STRIPE" className="cursor-pointer">
-                    Stripe Payment
+                <label htmlFor="PAYCHANGU" className="cursor-pointer">
+                    PayChangu (Airtel Money, TNM Mpamba and Cards)
                 </label>
             </div>
+
+            <div className="flex gap-2 items-center mt-2">
+                <input
+                    type="radio"
+                    id="BANK_TRANSFER"
+                    name="payment"
+                    value="BANK_TRANSFER"
+                    onChange={() => setPaymentMethod('BANK_TRANSFER')}
+                    checked={paymentMethod === 'BANK_TRANSFER'}
+                    className="accent-gray-500"
+                />
+                <label htmlFor="BANK_TRANSFER" className="cursor-pointer">
+                    Bank Transfer
+                </label>
+            </div>
+
+            {paymentMethod === 'BANK_TRANSFER' && (
+                <div className="mt-3 p-4 rounded-lg border border-orange-200 bg-orange-50 text-slate-700">
+                    <p className="font-semibold mb-2">Bank Transfer Details</p>
+                    <p><strong>Bank:</strong> National Bank of Malawi</p>
+                    <p><strong>Account Name:</strong> Alfred Chibweza</p>
+                    <p><strong>Account Number:</strong> 1008304935</p>
+                    <p><strong>Branch:</strong> Lilongwe 3</p>
+                    <p className="mt-3 text-sm">
+                        Please use the payment reference shown after placing your order.
+                        Your order will remain pending until payment is confirmed.
+                    </p>
+                </div>
+            )}
 
             <div className="my-4 py-4 border-y border-slate-200 text-slate-400">
                 <p>Delivery Address</p>

@@ -62,6 +62,29 @@ export default function Orders() {
         }
     }, [isLoaded, user, getToken, router, dispatch])
 
+    const pendingBankTransfers = Object.values(
+        orders
+            .filter(order =>
+                order.paymentMethod === "BANK_TRANSFER" &&
+                !order.isPaid &&
+                order.paymentStatus !== "PAID" &&
+                order.paymentReference
+            )
+            .reduce((groups, order) => {
+                const reference = order.paymentReference;
+                if (!groups[reference]) {
+                    groups[reference] = {
+                        reference,
+                        total: 0,
+                        orders: []
+                    };
+                }
+                groups[reference].orders.push(order);
+                groups[reference].total += Number(order.total || 0);
+                return groups;
+            }, {})
+    );
+
     if (!isLoaded || loading) {
         return <Loading />
     }
@@ -75,6 +98,45 @@ export default function Orders() {
                         text={`Showing total ${orders.length} orders`}
                         linkText="Go to home"
                     />
+
+                    {pendingBankTransfers.length > 0 && (
+                        <div className="mb-8 space-y-4">
+                            <h2 className="text-xl font-semibold text-slate-800">
+                                Pending Bank Transfer Payments
+                            </h2>
+
+                            {pendingBankTransfers.map(transfer => (
+                                <div key={transfer.reference} className="rounded-xl border border-orange-200 bg-orange-50 p-5">
+                                    <p className="font-semibold text-slate-800">
+                                        Complete your bank transfer
+                                    </p>
+
+                                    <p className="mt-2 text-sm text-slate-600">
+                                        Payment reference:
+                                    </p>
+                                    <p className="break-all font-mono font-semibold text-slate-800">
+                                        {transfer.reference}
+                                    </p>
+
+                                    <p className="mt-3 text-lg font-bold text-slate-800">
+                                        Amount: {process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || "MK"}{transfer.total.toLocaleString()}
+                                    </p>
+
+                                    <div className="mt-4 rounded-lg bg-white p-4 text-sm text-slate-700">
+                                        <p><strong>Bank:</strong> National Bank of Malawi</p>
+                                        <p><strong>Account name:</strong> Alfred Chibweza</p>
+                                        <p><strong>Account number:</strong> 1008304935</p>
+                                        <p><strong>Branch:</strong> Lilongwe 3</p>
+                                    </div>
+
+                                    <p className="mt-3 text-sm text-slate-600">
+                                        Use the payment reference above when transferring.
+                                        Your order will remain pending until payment is received and confirmed.
+                                    </p>
+                                </div>
+                            ))}
+                        </div>
+                    )}
 
                     <table className="w-full max-w-5xl text-slate-500 table-auto border-separate border-spacing-y-12 border-spacing-x-4">
                         <thead>
