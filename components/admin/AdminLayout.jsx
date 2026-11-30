@@ -7,6 +7,7 @@ import { ArrowRightIcon } from "lucide-react"
 import AdminNavbar from "./AdminNavbar"
 import AdminSidebar from "./AdminSidebar"
 import { useAuth, useUser } from "@clerk/nextjs"
+import axios from "axios"
 
 const AdminLayout = ({ children }) => {
 
@@ -19,10 +20,13 @@ const AdminLayout = ({ children }) => {
     const fetchIsAdmin = async () => {
         try {
             const token = await getToken()
-            const { data } = await axios.get('/api/admin/is-admin', {headers: { Authorization: `Bearer ${token}` }})
-            setIsAdmin(data.isAdmin)
+            const { data } = await axios.get('/api/admin/is-admin', {
+                headers: { Authorization: `Bearer ${token}` }
+            })
+            setIsAdmin(Boolean(data.isAdmin))
         } catch (error) {
-            console.log(error)
+            console.log("Admin check failed:", error?.response?.status || error.message)
+            setIsAdmin(false)
         } finally {
             setLoading(false)
         }
