@@ -18,7 +18,7 @@ export default function StoreShop() {
     try {
       const { data } = await axios.get(`/api/store/data?username=${username}`)
       setStoreInfo(data.store)
-      setProducts(data.store.Product || [])
+      setProducts(data.store.products || [])
     } catch (error) {
       toast.error(error?.response?.data?.error || error.message)
     } finally {

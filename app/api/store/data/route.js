@@ -20,7 +20,7 @@ export async function GET(request) {
                 isActive: true
             },
             include: {
-                Product: {
+                products: {
                     include: { rating: true }
                 }
             }

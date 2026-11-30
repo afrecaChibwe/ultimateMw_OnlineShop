@@ -1,5 +1,5 @@
 'use client'
-import { useUser, userButton } from "@clerk/nextjs"
+import { useUser, UserButton } from "@clerk/nextjs"
 import Link from "next/link"
 
 const StoreNavbar = () => {
@@ -16,7 +16,7 @@ const StoreNavbar = () => {
             </Link>
             <div className="flex items-center gap-3">
                 <p>Hi, {user?.firstName}</p>
-                <userButton />
+                <UserButton />
             </div>
         </div>
     )
