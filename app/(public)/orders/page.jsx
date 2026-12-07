@@ -123,10 +123,10 @@ export default function Orders() {
                                     </p>
 
                                     <div className="mt-4 rounded-lg bg-white p-4 text-sm text-slate-700">
-                                        <p><strong>Bank:</strong> National Bank of Malawi</p>
-                                        <p><strong>Account name:</strong> Alfred Chibweza</p>
-                                        <p><strong>Account number:</strong> 1008304935</p>
-                                        <p><strong>Branch:</strong> Lilongwe 3</p>
+                                        <p><strong>Bank:</strong> {process.env.NEXT_PUBLIC_BANK_NAME || 'National Bank of Malawi'}</p>
+                                        <p><strong>Account Name:</strong> {process.env.NEXT_PUBLIC_BANK_ACCOUNT_NAME || 'Alfred Chibweza'}</p>
+                                        <p><strong>Account Number:</strong> {process.env.NEXT_PUBLIC_BANK_ACCOUNT || '1008304935'}</p>
+                                        <p><strong>Branch:</strong> {process.env.NEXT_PUBLIC_BANK_BRANCH || 'Lilongwe 3'}</p>
                                     </div>
 
                                     <p className="mt-3 text-sm text-slate-600">

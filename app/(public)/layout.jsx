@@ -2,7 +2,7 @@
 import Banner from "@/components/Banner";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchProducts } from "@/lib/features/product/productSlice";
 import { useUser, useAuth } from "@clerk/nextjs";
@@ -17,6 +17,8 @@ export default function PublicLayout({ children }) {
     const { getToken } = useAuth()
 
     const { cartItems } = useSelector((state)=>state.cart)
+    const lastCartSnapshotRef = useRef(null)
+    
 
     useEffect(()=>{
         dispatch(fetchProducts({}))
@@ -30,11 +32,20 @@ export default function PublicLayout({ children }) {
        }
     },[user])
 
-    useEffect(()=>{
-       if(user){
-        dispatch(uploadCart({getToken}))
-       }
-    },[cartItems])
+    // Debounced/guarded cart sync — skip initial empty mount,
+    // only upload when cartItems actually changed from last snapshot.
+    useEffect(() => {
+        if (!user) return
+        const current = JSON.stringify(cartItems || {})
+        if (lastCartSnapshotRef.current === null) {
+            // First fire after user available — capture snapshot, don't upload
+            lastCartSnapshotRef.current = current
+            return
+        }
+        if (lastCartSnapshotRef.current === current) return
+        lastCartSnapshotRef.current = current
+        dispatch(uploadCart({ getToken }))
+    }, [cartItems, user])
 
     return (
         <>

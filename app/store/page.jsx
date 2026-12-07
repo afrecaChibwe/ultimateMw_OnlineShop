@@ -11,7 +11,7 @@ import { toast } from "react-hot-toast"
 
 export default function Dashboard() {
   const { getToken } = useAuth()
-  const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || '$'
+  const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'MK'
   const router = useRouter()
   const [loading, setLoading] = useState(true)
   const [dashboardData, setDashboardData] = useState({

@@ -9,7 +9,7 @@ import axios from "axios"
 export default function StoreManageProducts() {
   const { getToken } = useAuth()
   const { user, isLoaded } = useUser()
-  const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || '$'
+  const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'MK'
   const [loading, setLoading] = useState(true)
   const [products, setProducts] = useState([])
 

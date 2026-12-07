@@ -5,7 +5,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 
 const ProductCard = ({ product }) => {
-    const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || '$'
+    const currency = process.env.NEXT_PUBLIC_CURRENCY_SYMBOL || 'MK'
     const ratings = Array.isArray(product.rating) ? product.rating : []
     const images = Array.isArray(product.images) ? product.images : []
     const averageRating = ratings.length
